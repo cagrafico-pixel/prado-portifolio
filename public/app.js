@@ -27,8 +27,8 @@ function showSlide() {
     viewer.replaceChildren(image);
   }
   document.querySelector('#count').textContent = (position + 1) + ' de ' + slides.length;
-  previous.disabled = position === 0 && (!isCollection || slides.length < 2);
-  next.disabled = position === slides.length - 1;
+  previous.disabled = !isCollection && position === 0;
+  next.disabled = !isCollection && position === slides.length - 1;
 }
 function openGallery(title, items, collection = false) {
   isCollection = collection;
@@ -103,7 +103,7 @@ if(featured?.items.length){
 loadPortfolio().catch(()=>{document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';});
 document.querySelector('#close').onclick = () => dialog.close();
 previous.onclick = () => { position = position === 0 ? slides.length - 1 : position - 1; showSlide(); };
-next.onclick = () => { position++; showSlide(); };
+next.onclick = () => { position = (position + 1) % slides.length; showSlide(); };
 dialog.addEventListener('keydown', event => {
   if (event.key === 'ArrowRight' && !next.disabled) next.click();
   if (event.key === 'ArrowLeft' && !previous.disabled) previous.click();
