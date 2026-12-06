@@ -3,6 +3,7 @@ const viewer = document.querySelector('#viewer');
 const previous = document.querySelector('#prev');
 const next = document.querySelector('#next');
 let slides = [];
+let isCollection = false;
 let position = 0;
 function showSlide() {
   const item = slides[position];
@@ -26,10 +27,11 @@ function showSlide() {
     viewer.replaceChildren(image);
   }
   document.querySelector('#count').textContent = (position + 1) + ' de ' + slides.length;
-  previous.disabled = position === 0;
+  previous.disabled = position === 0 && (!isCollection || slides.length < 2);
   next.disabled = position === slides.length - 1;
 }
-function openGallery(title, items) {
+function openGallery(title, items, collection = false) {
+  isCollection = collection;
   slides = items;
   position = 0;
   document.querySelector('#galleryTitle').textContent = title;
@@ -40,6 +42,12 @@ async function loadPortfolio(){
 const response = await fetch('/api/portfolio',{cache:'no-store'});
 if (!response.ok) throw new Error('Falha ao carregar o acervo.');
 const data = await response.json();
+if (data.studioPhoto) {
+  const portrait = document.querySelector('#estudio > img');
+  const original = portrait.src;
+  portrait.onerror = () => { portrait.onerror = null; portrait.src = original; };
+  portrait.src = data.studioPhoto;
+}
 document.documentElement.dataset.theme = data.theme;
 const contact=document.querySelector('#contato a[href^="mailto:"]');
 contact.href='mailto:'+encodeURIComponent(data.contactEmail).replace('%40','@');
@@ -76,7 +84,7 @@ for (const gallery of collections) {
    const movie=document.createElement('video');movie.src=selectedCover.video;movie.preload='metadata';movie.muted=true;movie.playsInline=true;row.append(movie);
   }else row.append(thumb);
   row.append(group,count,plus);
-  row.onclick = () => openGallery(gallery.title,gallery.items);
+  row.onclick = () => openGallery(gallery.title,gallery.items,true);
   document.querySelector('#collections').append(row);
 }
 if(featured?.items.length){
@@ -94,7 +102,7 @@ if(featured?.items.length){
 }
 loadPortfolio().catch(()=>{document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';});
 document.querySelector('#close').onclick = () => dialog.close();
-previous.onclick = () => { position--; showSlide(); };
+previous.onclick = () => { position = position === 0 ? slides.length - 1 : position - 1; showSlide(); };
 next.onclick = () => { position++; showSlide(); };
 dialog.addEventListener('keydown', event => {
   if (event.key === 'ArrowRight' && !next.disabled) next.click();
