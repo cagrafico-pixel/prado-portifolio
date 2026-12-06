@@ -16,6 +16,7 @@ async function snapshot(bucket){
 function valid(data){
  if(!data || !['light','dark'].includes(data.theme)||!data.copy||!Object.keys(labels).every(k=>typeof data.copy[k]==='string'&&data.copy[k].length<=12000))return false;
  if(typeof data.contactEmail!=='string'||data.contactEmail.length>254||!/^[^\s@?#&,;:<>]+@[^\s@?#&,;:<>]+\.[^\s@?#&,;:<>]+$/.test(data.contactEmail))return false;
+ if(data.studioPhoto!==undefined&&(typeof data.studioPhoto!=='string'||!mediaPath.test(data.studioPhoto)))return false;
  const groups=data.galleries;
  return Array.isArray(groups)&&new Set(groups.map(g=>g.id)).size===groups.length&&groups.every(g=>
  typeof g.id==='string'&&typeof g.title==='string'&&g.title.trim()&&typeof g.desc==='string'&&Array.isArray(g.items)&&(g.coverId==null||g.items.some(i=>i.id===g.coverId))&&new Set(g.items.map(i=>i.id)).size===g.items.length&&g.items.every(i=>typeof i.id==='string'&&(

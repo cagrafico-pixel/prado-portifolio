@@ -65,6 +65,7 @@ async function readResponse(r){if(!r.ok)throw new Error((await r.text())||'Falha
 async function init(){
  const data=await readResponse(await fetch('/api/editor',{cache:'no-store'}));
  ({state,revision,labels}=data);
+ el('studioPreview').src=state.studioPhoto||'/img/portrait.webp';
  el('contactEmail').value=state.contactEmail;options(state.galleries[0]?.id||'');renderCopy();renderGallery();el('theme').value=state.theme;el('editor').disabled=false;status('Versão publicada carregada.');
 }
 el('theme').onchange=e=>{state.theme=e.target.value;modified();};
@@ -85,6 +86,23 @@ el('restoreFeature').onclick=()=>{
  options('featured');renderGallery();modified();
 };
 el('create').onclick=()=>{const g={id:crypto.randomUUID(),title:'Nova galeria',desc:'',coverId:null,items:[]};state.galleries.push(g);options(g.id);renderGallery();modified();el('meta').querySelector('textarea').select();};
+el('studioFile').onchange=async e=>{
+ const input=e.target,file=input.files[0];
+ if(!file||uploading||el('editor').disabled)return;
+ uploading=true;el('editor').disabled=el('save').disabled=true;
+ status('Enviando foto do estúdio…');
+ try{
+  if(file.size>16*1024*1024)throw Error('Imagem maior que 16 MB.');
+  const photo=await readResponse(await fetch('/api/images',{method:'POST',headers:{'Content-Type':file.type},body:file}));
+  const preview=new Image();
+  preview.src=photo.src;
+  await preview.decode();
+  state.studioPhoto=photo.src;
+  el('studioPreview').src=photo.src;
+  modified();
+ }catch(err){status(err.message);}
+ finally{input.value='';uploading=false;el('editor').disabled=false;el('save').disabled=!dirty;}
+};
 async function uploadFiles(files){
  if(!gallery()||!files.length||uploading||el('editor').disabled)return;
  const group=gallery();
