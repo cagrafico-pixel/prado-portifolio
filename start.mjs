@@ -1,31 +1,31 @@
 import http from 'node:http';
-import {mkdirSync,existsSync,readFileSync} from 'node:fs';
+import {existsSync,readFileSync} from 'node:fs';
 import {fileURLToPath} from 'node:url';
 import path from 'node:path';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import app from './server/build.mjs';
-import {openStorage} from './server/storage.mjs';
+import {openSupabaseStorage} from './server/supabase-storage.mjs';
 const root=path.dirname(fileURLToPath(import.meta.url));
-const data=path.resolve(process.env.PRADO_DATA_DIR||path.join(root,'data'));
-mkdirSync(data,{recursive:true});
-const bucket=openStorage(path.join(data,'prado.sqlite'));
+const {SUPABASE_URL,SUPABASE_SECRET_KEY}=process.env;
+if(!SUPABASE_URL||!SUPABASE_SECRET_KEY)throw Error('Configure SUPABASE_URL e SUPABASE_SECRET_KEY.');
+const bucket=openSupabaseStorage({url:SUPABASE_URL,key:SUPABASE_SECRET_KEY});
 const snapshot=path.join(root,'data/portfolio-import.json');
-if(!bucket.head('portfolio/content.json')&&existsSync(snapshot)){
+if(!await bucket.head('portfolio/content.json')&&existsSync(snapshot)){
  const state=JSON.parse(readFileSync(snapshot,'utf8'));
  for(const item of state.galleries.flatMap(g=>g.items)){
   for(const p of [item.src,item.video]){
    if(!p||!/^\/(media\/[a-f0-9-]{36}|videos\/[a-f0-9-]{36}\.mp4)$/.test(p))continue;
    const key=p.startsWith('/media/')?'images/'+p.slice(7):p.slice(1);
-   if(bucket.head(key))continue;
+   if(await bucket.head(key))continue;
    const local=path.join(root,'data/import',p.slice(1));
-   bucket.put(key,readFileSync(local),{httpMetadata:{contentType:readFileSync(local+'.mime','utf8').trim()}});
+   await bucket.put(key,readFileSync(local),{httpMetadata:{contentType:readFileSync(local+'.mime','utf8').trim()}});
   }
  }
- bucket.put('portfolio/content.json',JSON.stringify(state),{onlyIf:{etagDoesNotMatch:'*'}});
+ await bucket.put('portfolio/content.json',JSON.stringify(state),{onlyIf:{etagDoesNotMatch:'*'}});
 }
 const port=Number(process.env.PORT||3000);
-const origin=new URL(process.env.PUBLIC_ORIGIN||'http://localhost:'+port).origin;
+const origin=new URL(process.env.PUBLIC_ORIGIN||process.env.RENDER_EXTERNAL_URL||'http://localhost:'+port).origin;
 const assets={fetch(req){
  const name=new URL(req.url).pathname.slice(5);
  if(!/^[a-zA-Z0-9_-]+\.(png|webp)$/i.test(name))return new Response(null,{status:404});
@@ -36,6 +36,7 @@ const assets={fetch(req){
 http.createServer(async(incoming,out)=>{
  try{
   const uri=new URL(incoming.url,origin);
+  if(uri.pathname==='/healthz'&&incoming.method==='GET'){out.writeHead(200).end('ok');return;}
   if(uri.origin!==origin){out.writeHead(400).end();return;}
   const hasBody=!['HEAD','GET'].includes(incoming.method);
   const cap=uri.pathname==='/api/videos'?48*1024**2:uri.pathname==='/api/images'?16*1024**2:4*1024**2;

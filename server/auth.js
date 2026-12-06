@@ -10,7 +10,12 @@ async function passwordHash(password,salt){
 }
 async function account(bucket){
  const obj=await bucket.get(authKey);
- return obj?{data:await obj.json(),etag:obj.etag}:{data:{...initialCredential,failures:0,retryAt:0},etag:null};
+ if(obj)return {data:await obj.json(),etag:obj.etag};
+ const data={...initialCredential,failures:0,retryAt:0};
+ const created=await bucket.put(authKey,JSON.stringify(data),{onlyIf:{etagDoesNotMatch:'*'}});
+ if(created)return {data,etag:created.etag};
+ const current=await bucket.get(authKey);if(!current)throw Error('Falha ao inicializar conta');
+ return {data:await current.json(),etag:current.etag};
 }
 async function persistAccount(bucket,record){
  return bucket.put(authKey,JSON.stringify(record.data),{onlyIf:record.etag?{etagMatches:record.etag}:{etagDoesNotMatch:'*'}});
@@ -39,7 +44,7 @@ async function changeAccess(path,request,bucket,record){
   return textResponse('Usuário ou senha incorretos.',401);
  }
  if(path==='/api/password'){
-  if(typeof input.newPassword!=='string'||!input.newPassword.trim()||input.newPassword.length>1024)return textResponse('Informe a nova senha.',400);
+  if(typeof input.newPassword!=='string'||input.newPassword.trim().length<16||input.newPassword.length>1024)return textResponse('Informe uma nova senha com pelo menos 16 caracteres.',400);
   data.salt=randomHex(16);data.hash=await passwordHash(input.newPassword,data.salt);
  }
  const token=randomHex(32);
