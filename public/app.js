@@ -12,8 +12,10 @@ function showSlide() {
   image.src = item.src;
   image.onerror = () => { image.onerror = null; if (item.original) image.src = item.original; };
   if(item.video){
-    const player=document.createElement('video');player.controls=true;player.muted=true;player.autoplay=true;player.playsInline=true;
+    const player=document.createElement('video');player.controls=true;player.muted=false;player.autoplay=true;player.playsInline=true;
     player.src=item.video;viewer.replaceChildren(player);
+    // Start during the gallery click; if autoplay is blocked, keep sound on and native controls available.
+    player.play().catch(() => {});
   } else if (item.url) {
     const id=new URL(item.url).searchParams.get('v');
     const player=document.createElement('iframe');
@@ -21,7 +23,7 @@ function showSlide() {
     player.allow='autoplay; fullscreen; encrypted-media; picture-in-picture';
     player.allowFullscreen=true;
     player.referrerPolicy='strict-origin-when-cross-origin';
-    player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&mute=1&playsinline=1&rel=0';
+    player.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(id)+'?autoplay=1&mute=0&playsinline=1&rel=0';
     viewer.replaceChildren(player);
   } else {
     viewer.replaceChildren(image);
