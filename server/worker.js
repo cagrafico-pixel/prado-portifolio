@@ -49,6 +49,14 @@ function imageType(bytes){
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(!['GET','HEAD'].includes(method)&&request.headers.get('Origin')!==url.origin)return textResponse('Origem inválida.',403);
+ if(method==='POST'&&['/api/recovery/request','/api/recovery/reset'].includes(path)){
+  const config=recoveryConfig();
+  if(!config||url.origin!==config.origin)return textResponse('Recuperação indisponível. Contate o administrador.',503);
+  if(Number(request.headers.get('Content-Length'))>4096)return textResponse('Requisição inválida.',413);
+  const sending=path==='/api/recovery/request';
+  if(!recoveryAllowed(sending?'request':'reset'))return textResponse('Muitas tentativas. Tente novamente em um minuto.',429);
+  return sending?requestRecovery(request,env.BUCKET,config):finishRecovery(request,env.BUCKET);
+ }
  const protectedPaths=['/admin/editor','/api/editor','/api/images','/api/videos','/api/password','/api/logout'];
  if(protectedPaths.includes(path)||path==='/api/login'){
   const record=await account(env.BUCKET);
@@ -57,7 +65,7 @@ export default {async fetch(request,env){
   }
   if(method==='POST'&&['/api/login','/api/password','/api/logout'].includes(path))return changeAccess(path,request,env.BUCKET,record);
  }
- if(method==='GET'&&pageAssets[path]){const [type,body]=pageAssets[path];return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store'}});}
+ if(method==='GET'&&pageAssets[path]){const [type,body]=pageAssets[path];return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',...(['/admin','/admin/','/admin/login.php'].includes(path)?{'Referrer-Policy':'no-referrer'}:{})}});}
  if(path==='/api/portfolio'&&method==='GET')return json((await snapshot(env.BUCKET)).state);
  if(path==='/api/editor'&&method==='GET')return json({...await snapshot(env.BUCKET),labels});
  if(path==='/api/editor'&&method==='PUT'){

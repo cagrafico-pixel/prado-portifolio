@@ -46,9 +46,80 @@ async function changeAccess(path,request,bucket,record){
  if(path==='/api/password'){
   if(typeof input.newPassword!=='string'||input.newPassword.trim().length<16||input.newPassword.length>1024)return textResponse('Informe uma nova senha com pelo menos 16 caracteres.',400);
   data.salt=randomHex(16);data.hash=await passwordHash(input.newPassword,data.salt);
+  delete data.reset;
  }
  const token=randomHex(32);
  Object.assign(data,{session:await tokenHash(token),expires:Date.now()+sessionSeconds*1000,failures:0,retryAt:0});
  if(!await persistAccount(bucket,record))return textResponse('O acesso foi atualizado em outra janela. Tente novamente.',409);
  return sessionResponse(token);
+}
+
+// Recovery is opt-in, server-only, and restricted to a preconfigured mailbox.
+const resetLifetime=20*60*1000;
+const resetCooldown=5*60*1000;
+// Small bounded per-instance budget against abusive recovery traffic;
+// successful email delivery remains separately limited in durable storage.
+const recoveryWindows={request:{until:0,count:0},reset:{until:0,count:0}};
+function recoveryAllowed(kind){
+ const window=recoveryWindows[kind],now=Date.now();
+ if(window.until<=now){window.until=now+60000;window.count=0;}
+ return ++window.count<=60;
+}
+function recoveryConfig(){
+ const {RESEND_API_KEY:key,PRADO_RECOVERY_EMAIL:to,PRADO_RECOVERY_FROM:from,PUBLIC_ORIGIN}=process.env;
+ if(!key||!to||!from||!PUBLIC_ORIGIN||!/^\S+@\S+\.\S+$/.test(to))return null;
+ try{
+  const url=new URL(PUBLIC_ORIGIN);
+  if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash)return null;
+  return {key,to,from,origin:url.origin};
+ }catch{return null;}
+}
+const recoveryAccepted=()=>textResponse('Se o envio estiver disponível, você receberá o link no e-mail de recuperação cadastrado. Confira também o spam. Se já solicitou, utilize o link ainda válido.',202);
+async function requestRecovery(request,bucket,config){
+ const record=await account(bucket),data=record.data,now=Date.now();
+ // Persistent account-level throttling survives server restarts. Do not
+ // replace a still-valid link on an unauthenticated request.
+ if(data.resetNextAt>now||data.reset?.expires>now)return recoveryAccepted();
+ const token=randomHex(32),digest=await tokenHash(token);
+ data.reset={hash:digest,expires:now+resetLifetime};data.resetNextAt=now+resetCooldown;
+ if(!await persistAccount(bucket,record))return recoveryAccepted();
+ const link=new URL('/admin/login.php',config.origin);link.hash='redefinir='+token;
+ try{
+  const response=await fetch('https://api.resend.com/emails',{
+   method:'POST',redirect:'error',signal:AbortSignal.any([request.signal,AbortSignal.timeout(10000)]),
+   headers:{Authorization:'Bearer '+config.key,'Content-Type':'application/json'},
+   body:JSON.stringify({from:config.from,to:[config.to],subject:'Prado Design Studio | Recuperação de acesso',text:'Seu usuário é admin. Para definir uma nova senha, abra o link abaixo (válido por 20 minutos e de uso único):\n\n'+link.href+'\n\nSe você não solicitou, ignore este e-mail. Sua senha atual não foi alterada.'})
+  });
+  if(!response.ok){
+   await response.body?.cancel().catch(()=>{});
+   // A definitive rejection permits a new request after the cooldown.
+   if(response.status>=400&&response.status<500&&response.status!==408){
+    const latest=await account(bucket);
+    if(latest.data.reset?.hash===digest){delete latest.data.reset;await persistAccount(bucket,latest);}
+   }
+   console.warn('Recuperação: provedor de e-mail HTTP',response.status);
+   return textResponse('Não foi possível enviar o e-mail agora. Tente novamente em alguns minutos.',503);
+  }
+  await response.body?.cancel().catch(()=>{});
+  return recoveryAccepted();
+ }catch{
+  // Delivery may have happened before a timeout: keep the token valid.
+  console.warn('Recuperação: comunicação com provedor de e-mail indisponível');
+  return textResponse('Não foi possível confirmar o envio. Confira o e-mail antes de solicitar novamente.',503);
+ }
+}
+async function finishRecovery(request,bucket){
+ const input=await request.json().catch(()=>null);
+ if(!input||typeof input.token!=='string'||!(/^[a-f0-9]{64}$/).test(input.token))return textResponse('Link inválido ou expirado.',400);
+ if(typeof input.newPassword!=='string'||input.newPassword.trim().length<16||input.newPassword.length>1024||input.newPassword!==input.confirm)return textResponse('Informe e confirme uma nova senha com pelo menos 16 caracteres.',400);
+ const record=await account(bucket),data=record.data;
+ if(!data.reset||data.reset.expires<=Date.now()||await tokenHash(input.token)!==data.reset.hash)return textResponse('Link inválido ou expirado.',400);
+ data.salt=randomHex(16);data.hash=await passwordHash(input.newPassword,data.salt);
+ if(data.reset.expires<=Date.now())return textResponse('Link inválido ou expirado.',400);
+ delete data.reset;delete data.session;delete data.expires;
+ data.failures=0;data.retryAt=0;
+ // The same conditional write consumes the token, changes the password,
+ // and revokes all previous sessions. Concurrent redemption cannot win twice.
+ if(!await persistAccount(bucket,record))return textResponse('O acesso foi atualizado. Tente novamente.',409);
+ return sessionResponse('');
 }
