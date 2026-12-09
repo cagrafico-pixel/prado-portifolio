@@ -29,6 +29,22 @@ function imageType(bytes){
  if(match(0,[255,216,255]))return 'image/jpeg';
  if(match(0,[82,73,70,70])&&match(8,[87,69,66,80]))return 'image/webp';
  if(match(0,[71,73,70,56])&&[55,57].includes(bytes[4])&&bytes[5]===97)return 'image/gif';
+ // AVIF uses an ISO Base Media File Format file-type box. Check the
+ // major/compatible brands (not the minor version or arbitrary payload).
+ if(bytes.length>=16&&match(4,[102,116,121,112])){
+  const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);
+  let end=view.getUint32(0),header=8;
+  if(end===1){
+   if(bytes.length<24)return;
+   const size=view.getBigUint64(8);
+   if(size>BigInt(bytes.length))return;
+   end=Number(size);header=16;
+  }else if(end===0)end=bytes.length;
+  if(end<header+8||end>bytes.length||(end-header-8)%4!==0)return;
+  const avifBrand=pos=>match(pos,[97,118,105,102])||match(pos,[97,118,105,115]);
+  if(avifBrand(header))return 'image/avif';
+  for(let pos=header+8;pos+4<=end;pos+=4)if(avifBrand(pos))return 'image/avif';
+ }
 }
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
@@ -67,7 +83,7 @@ export default {async fetch(request,env){
  if(path==='/api/images'&&method==='POST'){
  const max=16*1024*1024;if(Number(request.headers.get('Content-Length'))>max)return textResponse('Imagem maior que 16 MB.',413);
  const bytes=new Uint8Array(await request.arrayBuffer());if(bytes.length>max)return textResponse('Imagem maior que 16 MB.',413);
- const type=imageType(bytes);if(!type)return textResponse('Use PNG, JPEG, WebP ou GIF.',415);
+ const type=imageType(bytes);if(!type)return textResponse('Use PNG, JPEG, WebP, GIF ou AVIF.',415);
  const id=crypto.randomUUID();await env.BUCKET.put('images/'+id,bytes,{httpMetadata:{contentType:type}});
  return json({id,src:'/media/'+id});
  }
