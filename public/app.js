@@ -102,7 +102,49 @@ if(featured?.items.length){
  document.querySelector('[data-feature]').onclick=()=>openGallery(data.copy.featuredTitle,featured.items);
 } else document.querySelector('.feature').hidden=true;
 }
-loadPortfolio().catch(()=>{document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';});
+// Motion editorial: somente a primeira entrada de cada elemento na viewport.
+// Sem dependências, scroll handlers, conteúdo oculto por CSS ou camadas permanentes.
+function setupScrollMotion(){
+  if(!('IntersectionObserver' in window) || !('matchMedia' in window) || !Element.prototype.animate) return;
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
+  if(reduced.matches) return;
+  const compact=window.matchMedia('(max-width: 900px)');
+  const active=new Map();
+  const observer=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting) continue;
+      const el=entry.target;
+      observer.unobserve(el);
+      if(reduced.matches || el.matches(':focus-within')) continue;
+      const horizontal=!compact.matches && (el.matches('#estudio > img') || el.matches('.faq > h2'));
+      const direction=el.matches('.faq > h2')?-1:1;
+      const from=horizontal?`translate3d(${direction*16}px,0,0)`:`translate3d(0,${compact.matches?12:20}px,0)`;
+      const animation=el.animate([
+        {opacity:0.35,transform:from},
+        {opacity:1,transform:'none'}
+      ],{duration:compact.matches?420:560,easing:'cubic-bezier(.22,1,.36,1)'});
+      active.set(el,animation);
+      const cleanup=()=>active.delete(el);
+      animation.finished.then(cleanup,cleanup);
+    }
+  },{threshold:0.05,rootMargin:'0px 0px -16px 0px'});
+  const targets=document.querySelectorAll('.feature-copy, .section-title, .collection, #estudio > div, #estudio > img, .faq > h2, .faq details, footer > .kicker, footer > h2, footer > .channels');
+  // Preserve o conteúdo já visível na primeira pintura e os saltos de navegação.
+  for(const el of targets){
+    if(el.getBoundingClientRect().top>=window.innerHeight && el.getClientRects().length) observer.observe(el);
+  }
+  document.addEventListener('focusin',event=>{
+    for(const [el,animation] of active){if(el.contains(event.target)) animation.cancel();}
+  });
+  const stopMotion=event=>{
+    if(!event.matches) return;
+    observer.disconnect();
+    for(const animation of active.values()) animation.cancel();
+  };
+  if(reduced.addEventListener) reduced.addEventListener('change',stopMotion);
+  else if(reduced.addListener) reduced.addListener(stopMotion);
+}
+loadPortfolio().catch(()=>{document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';}).then(setupScrollMotion);
 document.querySelector('#close').onclick = () => dialog.close();
 previous.onclick = () => { position = position === 0 ? slides.length - 1 : position - 1; showSlide(); };
 next.onclick = () => { position = (position + 1) % slides.length; showSlide(); };
