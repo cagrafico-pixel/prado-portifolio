@@ -17,3 +17,5 @@
  .feature-copy{width:100%;padding:clamp(24px,6vw,44px)}
  .feature h2{font-size:clamp(40px,9vw,70px)}
 }
+/* Allow the featured eyebrow to participate in the entrance choreography. */
+.feature-copy > span{display:inline-block}
