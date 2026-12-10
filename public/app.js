@@ -40,6 +40,49 @@ function openGallery(title, items, collection = false) {
   dialog.showModal();
   showSlide();
 }
+// Never paint a previous project's cover while the live portfolio is loading.
+function prepareFeatured(featured,copy){
+  const feature=document.querySelector('.feature');
+  const status=feature.querySelector('.feature-status');
+  const button=feature.querySelector('[data-feature]');
+  if(!featured?.items.length){feature.hidden=true;feature.removeAttribute('aria-busy');return;}
+  const title=copy.featuredTitle || featured.title || 'Projeto em destaque';
+  feature.querySelector('[data-copy="featuredTitle"]').textContent=title;
+  const selected=featured.items.find(i=>i.id===featured.coverId);
+  let media=feature.querySelector('.feature-img');
+  let settled=false,timer;
+  const finish=(ok,message='')=>{
+    if(settled)return;
+    settled=true;clearTimeout(timer);
+    media.hidden=!ok;
+    if(!ok){media.removeAttribute('src');if(media.tagName==='VIDEO')media.load();}
+    status.textContent=message;status.hidden=!message;
+    button.disabled=false;
+    feature.dataset.featureState='ready';feature.removeAttribute('aria-busy');
+    refreshScrollMotion();
+  };
+  button.onclick=()=>openGallery(title,featured.items);
+  if(!selected){finish(false);return;}
+  if(selected.video){
+    const preview=document.createElement('video');
+    preview.className=media.className;preview.preload='metadata';preview.muted=true;preview.playsInline=true;
+    preview.setAttribute('aria-label',title);
+    media.replaceWith(preview);media=preview;
+    media.addEventListener('loadedmetadata',()=>finish(true),{once:true});
+    media.addEventListener('error',()=>finish(false,'Imagem de destaque indisponível.'),{once:true});
+    timer=setTimeout(()=>finish(false,'Mídia de destaque indisponível.'),20000);
+    media.src=selected.video;
+  }else if(selected.src){
+    media.alt=title;
+    media.addEventListener('load',async()=>{
+      try{if(media.decode)await media.decode();}catch{}
+      finish(media.naturalWidth>0,media.naturalWidth>0?'':'Imagem de destaque indisponível.');
+    },{once:true});
+    media.addEventListener('error',()=>finish(false,'Imagem de destaque indisponível.'),{once:true});
+    timer=setTimeout(()=>finish(false,'Imagem de destaque indisponível.'),20000);
+    media.src=selected.src;
+  }else finish(false,'Imagem de destaque indisponível.');
+}
 async function loadPortfolio(){
 const response = await fetch('/api/portfolio',{cache:'no-store'});
 if (!response.ok) throw new Error('Falha ao carregar o acervo.');
@@ -59,6 +102,7 @@ for(const node of document.querySelectorAll('[data-copy]')){
  if(value!==undefined && node.innerText.trim()!==value.trim()) node.textContent=value;
 }
 const featured=data.galleries.find(g=>g.id==='featured');
+prepareFeatured(featured,data.copy);
 const collections=data.galleries.filter(g=>g.id!=='featured' && g.items.length);
 document.querySelector('.section-title > span').textContent=collections.length+(collections.length===1?' coleção':' coleções');
 for (const gallery of collections) {
@@ -89,18 +133,7 @@ for (const gallery of collections) {
   row.onclick = () => openGallery(gallery.title,gallery.items,true);
   document.querySelector('#collections').append(row);
 }
-if(featured?.items.length){
- const cover=document.querySelector('.feature-img');
- const featuredCover=featured.items.find(i=>i.id===featured.coverId);
- if(featuredCover?.video){
-  const preview=document.createElement('video');
-  preview.className=cover.className;preview.src=featuredCover.video;preview.preload='metadata';preview.muted=true;preview.playsInline=true;
-  cover.replaceWith(preview);
- }else if(featuredCover) cover.src=featuredCover.src;
- else cover.hidden=true;
- cover.alt=data.copy.featuredTitle;
- document.querySelector('[data-feature]').onclick=()=>openGallery(data.copy.featuredTitle,featured.items);
-} else document.querySelector('.feature').hidden=true;
+
 }
 // Motion editorial v2: entradas expressivas, encadeadas e rearmadas fora da tela.
 // Observa a geometria de cada seção; sem listeners de scroll, dependências ou ocultação permanente.
@@ -185,7 +218,7 @@ function setupScrollMotion(){
   const intro=q('.intro');
   register(intro,[item(q('.intro .kicker'),'copy'),item(q('.intro h1'),'title',75),item(q('.statement'),'right',240)]);
   const feature=q('.feature');
-  register(feature,[item(q('.feature-img'),'featureMedia'),item(q('.feature-copy > span'),'copy',80),item(q('.feature h2'),'title',145),item(q('.feature p'),'copy',245),item(q('.feature button'),'copy',320)]);
+
   register(q('.section-title'),[item(q('.section-title h2'),'left'),item(q('.section-title > span'),'right',100)]);
   const studio=q('#estudio > div');
   register(studio,[item(q('.kicker',studio||document),'copy'),item(q('h2',studio||document),'title',100),item(q('p:not(.kicker)',studio||document),'copy',220),item(q('a',studio||document),'copy',300)]);
@@ -199,6 +232,9 @@ function setupScrollMotion(){
   const base=q('footer > .base');
   register(base,[item(base,'copy')]);
   function refreshCollections(){
+    if(feature?.dataset.featureState==='ready' && !feature.hidden){
+    register(feature,[item(q('.feature-img'),'featureMedia'),item(q('.feature-copy > span'),'copy',80),item(q('.feature h2'),'title',145),item(q('.feature p'),'copy',245),item(q('.feature button'),'copy',320)]);
+    }
     for(const row of document.querySelectorAll('.collection')) register(row,[
       item(q('img,video',row),'left'),item(q('.gallery-text',row),'rowTitle',75),
       item(q('small',row),'right',135),item(q('b',row),'right',180)
@@ -229,7 +265,14 @@ function setupScrollMotion(){
   return refreshCollections;
 }
 const refreshScrollMotion=setupScrollMotion();
-loadPortfolio().catch(()=>{document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';}).then(refreshScrollMotion);
+loadPortfolio().catch(()=>{
+  document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';
+  const feature=document.querySelector('.feature');
+  if(feature.dataset.featureState==='loading'){
+    feature.dataset.featureState='error';feature.removeAttribute('aria-busy');
+    feature.querySelector('.feature-status').textContent='Não foi possível carregar o projeto. Atualize a página.';
+  }
+}).then(refreshScrollMotion);
 document.querySelector('#close').onclick = () => dialog.close();
 previous.onclick = () => { position = position === 0 ? slides.length - 1 : position - 1; showSlide(); };
 next.onclick = () => { position = (position + 1) % slides.length; showSlide(); };

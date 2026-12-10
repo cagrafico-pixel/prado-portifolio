@@ -19,3 +19,14 @@
 }
 /* Allow the featured eyebrow to participate in the entrance choreography. */
 .feature-copy > span{display:inline-block}
+
+/* Keep the feature's geometry while the published project and cover load. */
+.feature-status{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;font-size:14px;pointer-events:none}
+.feature-status[hidden]{display:none}
+.feature[data-feature-state="loading"] .feature-img,.feature[data-feature-state="loading"] .feature-copy,.feature[data-feature-state="error"] .feature-img,.feature[data-feature-state="error"] .feature-copy{visibility:hidden}
+.feature[data-feature-state="ready"] .feature-status:not([hidden]){inset:0 0 0 auto;width:63%}
+@media(max-width:900px){
+ .feature[data-feature-state="loading"] .feature-img,.feature[data-feature-state="error"] .feature-img{aspect-ratio:16/9}
+ .feature[data-feature-state="loading"] .feature-copy,.feature[data-feature-state="error"] .feature-copy{min-height:220px}
+ .feature[data-feature-state="ready"] .feature-status:not([hidden]){position:static;width:100%;min-height:100px}
+}
