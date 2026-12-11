@@ -84,3 +84,22 @@ dialog[open]:has(#viewer > img) .bar h2{line-height:1.05;overflow-wrap:anywhere}
 #estudio > img[data-studio-state="error"]{
  visibility:hidden;aspect-ratio:16/9;height:auto;
 }
+
+
+/* Processo de criação */
+.process{padding:clamp(16px,2vw,28px) 0 clamp(64px,8vw,120px)}
+.process-intro{max-width:860px;margin-bottom:clamp(34px,4vw,54px)}
+.process-mark{display:inline-block;width:34px;height:6px;border-radius:999px;background:#ab65ed;margin-bottom:18px}
+.process h2{font-size:clamp(42px,5vw,84px);margin:0 0 18px;line-height:.94;letter-spacing:-.065em}
+.process-intro p{max-width:780px;font-size:clamp(19px,1.8vw,29px);line-height:1.12;letter-spacing:-.04em;color:#757575}
+.process-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:30px}
+.process-step{position:relative;padding-top:26px}
+.process-line{position:absolute;top:0;left:0;width:68%;height:1px;background:#cfcfcb}
+.process-icon{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;color:#ab65ed;margin-bottom:18px}
+.process-icon svg{width:32px;height:32px}
+.process-step h3{font-size:clamp(24px,2.2vw,34px);line-height:1;letter-spacing:-.055em;margin:0 0 10px}
+.process-step p{font-size:clamp(17px,1.25vw,20px);line-height:1.2;letter-spacing:-.035em;color:#5f5f5f;max-width:22ch}
+html[data-theme="dark"] .process-intro p,html[data-theme="dark"] .process-step p{color:#bebcc2}
+html[data-theme="dark"] .process-line{background:#5b5860}
+@media(max-width:1100px){.process-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){.process{padding:8px 0 54px}.process h2{font-size:clamp(34px,10vw,58px)}.process-intro p{font-size:clamp(18px,5vw,24px);line-height:1.16}.process-grid{grid-template-columns:1fr;gap:24px}.process-step{padding-top:22px}.process-line{width:100%}.process-step p{max-width:32ch}}
