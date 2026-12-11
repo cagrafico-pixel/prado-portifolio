@@ -83,16 +83,32 @@ function prepareFeatured(featured,copy){
     media.src=selected.src;
   }else finish(false,'Imagem de destaque indisponível.');
 }
+// Show only the published portrait, after loading and decoding it.
+function prepareStudioPhoto(src){
+  const portrait=document.querySelector('#estudio > img');
+  if(!portrait)return;
+  let settled=false;
+  const finish=(ok)=>{
+    if(settled)return;
+    settled=true;
+    portrait.dataset.studioState=ok?'ready':'error';
+    portrait.removeAttribute('aria-busy');
+    if(!ok)portrait.removeAttribute('src');
+    refreshScrollMotion();
+  };
+  if(typeof src!=='string'||!src.trim()){finish(false);return;}
+  portrait.addEventListener('load',async()=>{
+    try{if(portrait.decode)await portrait.decode();}catch{}
+    finish(portrait.naturalWidth>0);
+  },{once:true});
+  portrait.addEventListener('error',()=>finish(false),{once:true});
+  portrait.src=src;
+}
 async function loadPortfolio(){
 const response = await fetch('/api/portfolio',{cache:'no-store'});
 if (!response.ok) throw new Error('Falha ao carregar o acervo.');
 const data = await response.json();
-if (data.studioPhoto) {
-  const portrait = document.querySelector('#estudio > img');
-  const original = portrait.src;
-  portrait.onerror = () => { portrait.onerror = null; portrait.src = original; };
-  portrait.src = data.studioPhoto;
-}
+prepareStudioPhoto(data.studioPhoto);
 document.documentElement.dataset.theme = data.theme;
 const contact=document.querySelector('#contato a[href^="mailto:"]');
 contact.href='mailto:'+encodeURIComponent(data.contactEmail).replace('%40','@');
@@ -222,8 +238,6 @@ function setupScrollMotion(){
   register(q('.section-title'),[item(q('.section-title h2'),'left'),item(q('.section-title > span'),'right',100)]);
   const studio=q('#estudio > div');
   register(studio,[item(q('.kicker',studio||document),'copy'),item(q('h2',studio||document),'title',100),item(q('p:not(.kicker)',studio||document),'copy',220),item(q('a',studio||document),'copy',300)]);
-  const portrait=q('#estudio > img');
-  register(portrait,[item(portrait,'media')]);
   const faq=q('.faq > h2');
   register(faq,[item(faq,'title')]);
   for(const detail of document.querySelectorAll('.faq details')) register(detail,[item(q('summary',detail),'left')]);
@@ -232,6 +246,8 @@ function setupScrollMotion(){
   const base=q('footer > .base');
   register(base,[item(base,'copy')]);
   function refreshCollections(){
+    const portrait=q('#estudio > img[data-studio-state="ready"]');
+    register(portrait,[item(portrait,'media')]);
     if(feature?.dataset.featureState==='ready' && !feature.hidden){
     register(feature,[item(q('.feature-img'),'featureMedia'),item(q('.feature-copy > span'),'copy',80),item(q('.feature h2'),'title',145),item(q('.feature p'),'copy',245),item(q('.feature button'),'copy',320)]);
     }
@@ -266,6 +282,10 @@ function setupScrollMotion(){
 }
 const refreshScrollMotion=setupScrollMotion();
 loadPortfolio().catch(()=>{
+  const portrait=document.querySelector('#estudio > img');
+  if(portrait?.dataset.studioState==='loading' && !portrait.hasAttribute('src')){
+    portrait.dataset.studioState='error';portrait.removeAttribute('aria-busy');
+  }
   document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';
   const feature=document.querySelector('.feature');
   if(feature.dataset.featureState==='loading'){

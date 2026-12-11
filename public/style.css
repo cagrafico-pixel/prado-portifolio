@@ -78,3 +78,9 @@ dialog[open]:has(#viewer > img) .bar h2{line-height:1.05;overflow-wrap:anywhere}
  dialog[open]:has(#viewer > img) .pager button{min-height:44px;padding:7px 12px;font-size:14px;flex-shrink:0}
  dialog[open]:has(#viewer > img) #count{font-size:13px;white-space:nowrap}
 }
+
+/* O Studio: reservar espaço neutro; nunca mostrar a fotografia anterior. */
+#estudio > img[data-studio-state="loading"],
+#estudio > img[data-studio-state="error"]{
+ visibility:hidden;aspect-ratio:16/9;height:auto;
+}
