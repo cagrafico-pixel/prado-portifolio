@@ -12,6 +12,27 @@ function options(selected){
  el('select').replaceChildren(...state.galleries.map(g=>new Option(g.id==='featured'?'Projeto em destaque':g.title,g.id)));
  el('select').value=selected;
 }
+// Order only the public collections; the featured project stays in its slot.
+const orderedGalleries=()=>state.galleries.filter(g=>g.id!=='featured');
+function renderGalleryOrder(){
+ const groups=orderedGalleries(),index=groups.indexOf(gallery());
+ el('galleryOrder').hidden=index<0;
+ el('galleryPosition').textContent=index<0?'':`Posição ${index+1} de ${groups.length} no acervo`;
+ el('galleryUp').disabled=index<=0;
+ el('galleryDown').disabled=index<0||index>=groups.length-1;
+}
+function moveGallery(direction){
+ if(!state||uploading||el('editor').disabled)return;
+ const groups=orderedGalleries(),active=gallery(),index=groups.indexOf(active);
+ if(index<0)return;
+ const target=groups[index+direction];
+ if(!target)return;
+ const a=state.galleries.indexOf(active),b=state.galleries.indexOf(target);
+ [state.galleries[a],state.galleries[b]]=[state.galleries[b],state.galleries[a]];
+ options(active.id);renderGalleryOrder();modified();
+}
+el('galleryUp').onclick=()=>moveGallery(-1);
+el('galleryDown').onclick=()=>moveGallery(1);
 function reorder(from,to){
  const items=gallery().items;
  if(from<0||to<0||to>=items.length||from===to)return;
@@ -45,7 +66,7 @@ function tiles(){
  });
 }
 function renderGallery(){
- const active=gallery();
+ const active=gallery();renderGalleryOrder();
  el('galleryContent').hidden=!active;el('removeGallery').hidden=active?.id==='featured';
  el('removeGallery').disabled=!active||active.id==='featured';el('select').disabled=!active;
  el('restoreFeature').hidden=state.galleries.some(g=>g.id==='featured');
