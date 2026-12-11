@@ -239,6 +239,9 @@ function setupScrollMotion(){
   const process=q('.process');
   register(process,[item(q('.process-mark',process||document),'copy'),item(q('.process h2',process||document),'title',80),item(q('.process-intro p',process||document),'copy',210)]);
   document.querySelectorAll('.process-step').forEach((step,index)=>register(step,[item(q('.process-line',step),'copy'),item(q('.process-icon',step),'media',40),item(q('h3',step),'left',100+index*15),item(q('p',step),'copy',180+index*15)]));
+  const valueHead=q('.business-value-head');
+  if(valueHead) register(valueHead,[item(q('.business-value-kicker',valueHead),'copy'),item(q('h2',valueHead),'title',80)]);
+  document.querySelectorAll('.business-value-body > p').forEach((paragraph)=>register(paragraph,[item(paragraph,'copy')]));
   const studio=q('#estudio > div');
   register(studio,[item(q('.kicker',studio||document),'copy'),item(q('h2',studio||document),'title',100),item(q('p:not(.kicker)',studio||document),'copy',220),item(q('a',studio||document),'copy',300)]);
   const faq=q('.faq > h2');

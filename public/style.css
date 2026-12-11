@@ -103,3 +103,49 @@ html[data-theme="dark"] .process-intro p,html[data-theme="dark"] .process-step p
 html[data-theme="dark"] .process-line{background:#5b5860}
 @media(max-width:1100px){.process-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){.process{padding:8px 0 54px}.process h2{font-size:clamp(34px,10vw,58px)}.process-intro p{font-size:clamp(18px,5vw,24px);line-height:1.16}.process-grid{grid-template-columns:1fr;gap:24px}.process-step{padding-top:22px}.process-line{width:100%}.process-step p{max-width:32ch}}
+
+/* Design e estratégia de negócio — bloco editorial exclusivamente tipográfico. */
+.business-value{
+ --value-accent:#6324a8;--value-copy:#49434e;
+ background:#eee8f4;color:#19171c;
+ padding:clamp(26px,5.1vw,88px);
+ margin-bottom:clamp(44px,7vw,110px);
+ overflow:hidden;
+}
+.business-value-head{max-width:1050px}
+.business-value-kicker{
+ display:flex;align-items:center;gap:14px;
+ color:var(--value-accent);font-size:clamp(11px,1vw,14px);
+ font-weight:700;letter-spacing:.12em;text-transform:uppercase;
+ margin-bottom:clamp(20px,2.6vw,36px);
+}
+.business-value-kicker::before{content:"";flex:0 0 32px;height:5px;background:var(--value-accent)}
+.business-value h2{
+ max-width:25ch;font-size:clamp(34px,4.8vw,78px);
+ font-weight:600;line-height:1.02;letter-spacing:-.065em;
+ overflow-wrap:anywhere;
+}
+.business-value h2 strong{color:var(--value-accent);font-weight:800}
+.business-value-body{
+ max-width:77ch;margin-top:clamp(24px,3.1vw,44px);
+ font-size:clamp(16px,1.45vw,23px);line-height:1.48;
+ letter-spacing:-.025em;color:var(--value-copy);
+}
+.business-value-body p+p{margin-top:18px}
+.business-value-body .business-value-close{
+ margin-top:clamp(24px,3vw,38px);font-weight:700;color:#19171c;
+ border-inline-start:4px solid var(--value-accent);padding-inline-start:16px;
+}
+html[data-theme="dark"] .business-value{
+ --value-accent:#cb9cff;--value-copy:#e0d9e8;
+ background:#30243b;color:#f6f5f3;
+}
+html[data-theme="dark"] .business-value-close{color:#f6f5f3}
+@media(max-width:650px){
+ .business-value{padding:28px 20px;margin-bottom:48px}
+ .business-value h2{font-size:clamp(32px,8.4vw,48px);max-width:none}
+ .business-value-kicker{gap:10px;letter-spacing:.08em;line-height:1.4}
+ .business-value-kicker::before{flex-basis:24px;height:4px}
+ .business-value-body{font-size:16px;line-height:1.5}
+ .business-value-body .business-value-close{padding-inline-start:12px}
+}
