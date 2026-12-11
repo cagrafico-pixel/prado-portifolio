@@ -30,3 +30,51 @@
  .feature[data-feature-state="loading"] .feature-copy,.feature[data-feature-state="error"] .feature-copy{min-height:220px}
  .feature[data-feature-state="ready"] .feature-status:not([hidden]){position:static;width:100%;min-height:100px}
 }
+
+/* Acervo: maximizar a área da imagem, sem afetar os visualizadores de vídeo. */
+dialog[open]:has(#viewer > img){
+ display:grid;grid-template-rows:auto minmax(0,1fr) auto;
+ width:99vw;height:98vh;height:98dvh;max-width:none;max-height:none;
+ padding:8px 14px;overflow:hidden;
+}
+dialog[open]:has(#viewer > img) #viewer{
+ min-width:0;min-height:0;margin:0;overflow:hidden;
+}
+dialog[open]:has(#viewer > img) #viewer > img{
+ display:block;width:100%;height:100%;min-width:0;min-height:0;
+ max-width:100%;max-height:100%;object-fit:contain;object-position:center;
+}
+dialog[open]:has(#viewer > img) .bar,
+dialog[open]:has(#viewer > img) .pager{padding:4px 0;min-width:0}
+dialog[open]:has(#viewer > img) .bar h2{line-height:1.05;overflow-wrap:anywhere}
+/* No monitor ultrawide, os controles ocupam os espaços laterais da imagem. */
+@media(min-width:1000px) and (min-aspect-ratio:5/2){
+ dialog[open]:has(#viewer > img){
+  --viewer-rail:clamp(160px,14vw,320px);
+  grid-template-rows:minmax(0,1fr);padding:8px 14px;
+ }
+ dialog[open]:has(#viewer > img) #viewer{padding-inline:var(--viewer-rail)}
+ dialog[open]:has(#viewer > img) .bar,
+ dialog[open]:has(#viewer > img) .pager{
+  position:absolute;left:14px;right:14px;padding:0;pointer-events:none;
+ }
+ dialog[open]:has(#viewer > img) .bar{top:8px;align-items:flex-start}
+ dialog[open]:has(#viewer > img) .pager{bottom:8px}
+ dialog[open]:has(#viewer > img) .bar h2{max-width:calc(var(--viewer-rail) - 12px)}
+ dialog[open]:has(#viewer > img) .bar button,
+ dialog[open]:has(#viewer > img) .pager button{pointer-events:auto}
+ dialog[open]:has(#viewer > img) #count{
+  position:absolute;left:calc(100% - var(--viewer-rail) + 6px);font-size:14px;
+ }
+}
+@media(max-width:759px){
+ dialog[open]:has(#viewer > img){
+  width:98vw;height:96vh;height:96dvh;padding:8px 10px;
+ }
+ dialog[open]:has(#viewer > img) .bar,
+ dialog[open]:has(#viewer > img) .pager{gap:8px}
+ dialog[open]:has(#viewer > img) .bar h2{font-size:clamp(18px,5vw,26px)}
+ dialog[open]:has(#viewer > img) .bar button,
+ dialog[open]:has(#viewer > img) .pager button{min-height:44px;padding:7px 12px;font-size:14px;flex-shrink:0}
+ dialog[open]:has(#viewer > img) #count{font-size:13px;white-space:nowrap}
+}
