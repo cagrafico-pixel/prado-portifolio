@@ -46,6 +46,58 @@ function imageType(bytes){
   for(let pos=header+8;pos+4<=end;pos+=4)if(avifBrand(pos))return 'image/avif';
  }
 }
+// Read-only Instagram integration. The access token is never returned to the browser.
+const instagramFeedCache={until:0,posts:[],pending:null,status:200};
+function instagramHttps(value){
+ try{const url=new URL(value);return url.protocol==='https:'&&!url.username&&!url.password?url:null;}catch{return null;}
+}
+function instagramPost(item){
+ if(!item||typeof item.id!=='string')return null;
+ const permalink=instagramHttps(item.permalink);
+ const image=instagramHttps(item.media_type==='VIDEO'?item.thumbnail_url:item.media_url);
+ if(!permalink||!['www.instagram.com','instagram.com'].includes(permalink.hostname)||!/^\/(p|reel|tv)\/[\w-]+\/?$/.test(permalink.pathname)||!image)return null;
+ if(!['IMAGE','VIDEO','CAROUSEL_ALBUM'].includes(item.media_type)||!Number.isFinite(Date.parse(item.timestamp)))return null;
+ return {id:item.id,permalink:permalink.origin+permalink.pathname,image:image.href,caption:typeof item.caption==='string'?item.caption.slice(0,500):'',timestamp:item.timestamp};
+}
+async function instagramGraph(path,token,version,query){
+ const endpoint=new URL('https://graph.facebook.com/'+version+'/'+path);
+ for(const [key,value] of Object.entries(query))endpoint.searchParams.set(key,value);
+ const reply=await fetch(endpoint,{headers:{Authorization:'Bearer '+token,Accept:'application/json'},signal:AbortSignal.timeout(4000),redirect:'error'});
+ if(!reply.ok){
+  // Log only numeric diagnostics, never the upstream body, URL or token.
+  const error=await reply.json().catch(()=>null);
+  const e=new Error('Instagram API');e.status=reply.status;
+  e.code=Number.isInteger(error?.error?.code)?error.error.code:undefined;
+  e.subcode=Number.isInteger(error?.error?.error_subcode)?error.error.error_subcode:undefined;
+  throw e;
+ }
+ return reply.json();
+}
+async function refreshInstagramFeed(token,version,id){
+ try{
+  const account=await instagramGraph(id,token,version,{fields:'id,username'});
+  if(String(account.id)!==id||String(account.username||'').toLowerCase()!=='prado_dsgn')throw new Error('Conta incorreta');
+  const payload=await instagramGraph(id+'/media',token,version,{fields:'id,caption,media_type,media_url,thumbnail_url,permalink,timestamp',limit:'12'});
+  if(!Array.isArray(payload.data))throw new Error('Resposta inválida');
+  instagramFeedCache.posts=payload.data.map(instagramPost).filter(Boolean).sort((a,b)=>Date.parse(b.timestamp)-Date.parse(a.timestamp)).slice(0,3);
+  instagramFeedCache.status=200;
+ }catch(error){
+  instagramFeedCache.posts=[];instagramFeedCache.status=503;
+  console.warn('Instagram feed: indisponível',Number.isInteger(error?.status)?error.status:'',Number.isInteger(error?.code)?error.code:'',Number.isInteger(error?.subcode)?error.subcode:'');
+ }finally{instagramFeedCache.until=Date.now()+60000;}
+}
+async function instagramFeedResponse(){
+ const token=process.env.INSTAGRAM_ACCESS_TOKEN?.trim();
+ const version=process.env.INSTAGRAM_API_VERSION?.trim()||'v27.0';
+ const id=process.env.INSTAGRAM_USER_ID?.trim();
+ if(!token||!id||!/^\d{5,25}$/.test(id)||!/^v\d+\.\d+$/.test(version))return Response.json({posts:[]},{status:503,headers:{'Cache-Control':'no-store'}});
+ if(Date.now()>=instagramFeedCache.until){
+  if(!instagramFeedCache.pending)instagramFeedCache.pending=refreshInstagramFeed(token,version,id).finally(()=>{instagramFeedCache.pending=null;});
+  await instagramFeedCache.pending;
+ }
+ return Response.json({posts:instagramFeedCache.posts},{status:instagramFeedCache.status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+}
+
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(!['GET','HEAD'].includes(method)&&request.headers.get('Origin')!==url.origin)return textResponse('Origem inválida.',403);
@@ -66,6 +118,7 @@ export default {async fetch(request,env){
   if(method==='POST'&&['/api/login','/api/password','/api/logout'].includes(path))return changeAccess(path,request,env.BUCKET,record);
  }
  if(method==='GET'&&pageAssets[path]){const [type,body]=pageAssets[path];return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',...(['/admin','/admin/','/admin/login.php'].includes(path)?{'Referrer-Policy':'no-referrer'}:{})}});}
+ if(path==='/api/instagram-feed'&&method==='GET')return instagramFeedResponse();
  if(path==='/api/portfolio'&&method==='GET')return json((await snapshot(env.BUCKET)).state);
  if(path==='/api/editor'&&method==='GET')return json({...await snapshot(env.BUCKET),labels});
  if(path==='/api/editor'&&method==='PUT'){

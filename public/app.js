@@ -120,13 +120,15 @@ for(const node of document.querySelectorAll('[data-copy]')){
 const featured=data.galleries.find(g=>g.id==='featured');
 prepareFeatured(featured,data.copy);
 const collections=data.galleries.filter(g=>g.id!=='featured' && g.items.length);
-document.querySelector('.section-title > span').textContent=collections.length+(collections.length===1?' coleção':' coleções');
+document.querySelector('.archive-count').textContent=collections.length+(collections.length===1?' coleção':' coleções');
 for (const gallery of collections) {
   const row = document.createElement('button');
   row.className = 'collection';
+  row.type = 'button';
   const thumb = new Image();
   const selectedCover=gallery.items.find(i=>i.id===gallery.coverId);
-  if(selectedCover) thumb.src=selectedCover.url && gallery.id==='collection-2' && selectedCover.id==='2-0' ? '/img/videos.webp' : selectedCover.src;
+  const coverSource=selectedCover?.url && gallery.id==='collection-2' && selectedCover.id==='2-0' ? '/img/videos.webp' : selectedCover?.src;
+  if(coverSource) {thumb.src=coverSource;thumb.onerror=()=>{thumb.hidden=true;};}
   else thumb.hidden=true;
   thumb.alt = '';
   thumb.loading = 'lazy';
@@ -135,7 +137,7 @@ for (const gallery of collections) {
   const count = document.createElement('small');
   count.textContent = gallery.items.length + (gallery.items.every(i=>i.url||i.video) ? ' vídeo' : ' peça') + (gallery.items.length===1?'':'s');
   const plus = document.createElement('b');
-  plus.textContent = '+';
+  plus.textContent = '↗';
   plus.setAttribute('aria-hidden','true');
   const group=document.createElement('span');
   group.className='gallery-text';
@@ -145,7 +147,9 @@ for (const gallery of collections) {
   if(selectedCover?.video){
    const movie=document.createElement('video');movie.src=selectedCover.video;movie.preload='metadata';movie.muted=true;movie.playsInline=true;row.append(movie);
   }else row.append(thumb);
-  row.append(group,count,plus);
+  const meta=document.createElement('span');meta.className='collection-meta';
+  meta.append(count,plus);
+  row.append(group,meta);
   row.onclick = () => openGallery(gallery.title,gallery.items,true);
   document.querySelector('#collections').append(row);
 }
@@ -236,6 +240,8 @@ function setupScrollMotion(){
   const feature=q('.feature');
 
   register(q('.section-title'),[item(q('.section-title h2'),'left'),item(q('.section-title > span'),'right',100)]);
+  register(q('.archive-heading'),[item(q('.archive-heading h2'),'title'),item(q('.archive-heading p'),'right',100)]);
+  register(q('.social-copy'),[item(q('.social-symbol'),'copy'),item(q('.social-copy h2'),'title',50),item(q('.social-copy p'),'copy',110),item(q('.social-actions'),'copy',160)]);
   const process=q('.process');
   register(process,[item(q('.process-mark',process||document),'copy'),item(q('.process h2',process||document),'title',80),item(q('.process-intro p',process||document),'copy',210)]);
   document.querySelectorAll('.process-step').forEach((step,index)=>register(step,[item(q('.process-line',step),'copy'),item(q('.process-icon',step),'media',40),item(q('h3',step),'left',100+index*15),item(q('p',step),'copy',180+index*15)]));
@@ -258,8 +264,7 @@ function setupScrollMotion(){
     register(feature,[item(q('.feature-img'),'featureMedia'),item(q('.feature-copy > span'),'copy',80),item(q('.feature h2'),'title',145),item(q('.feature p'),'copy',245),item(q('.feature button'),'copy',320)]);
     }
     for(const row of document.querySelectorAll('.collection')) register(row,[
-      item(q('img,video',row),'left'),item(q('.gallery-text',row),'rowTitle',75),
-      item(q('small',row),'right',135),item(q('b',row),'right',180)
+      item(q('.gallery-text',row),'rowTitle',75),item(q('.collection-meta',row),'copy',120)
     ]);
     // loadPortfolio can replace the featured image with a video.
     const group=groups.get(feature),media=q('.feature-img');
@@ -308,3 +313,53 @@ dialog.addEventListener('keydown', event => {
 });
 
 dialog.addEventListener('close',()=>viewer.replaceChildren());
+
+// Instagram is independent of portfolio loading. Only real API media is shown.
+const socialSection=document.querySelector('#instagram');
+const socialGrid=document.querySelector('#social-posts');
+let socialVisible=false,socialPending=false,socialTimer=0,socialSignature='';
+function clearInstagram(){socialSignature='';socialGrid.replaceChildren();socialGrid.hidden=true;}
+async function loadInstagram(){
+ if(!socialGrid||socialPending||document.hidden||!socialVisible)return;
+ socialPending=true;
+ try{
+  const response=await fetch('/api/instagram-feed',{signal:AbortSignal.timeout(12000),cache:'no-store'});
+  if(!response.ok){clearInstagram();return;}
+  const {posts}=await response.json();
+  if(!Array.isArray(posts)||!posts.length){clearInstagram();return;}
+  const recent=posts.slice(0,3);
+  const signature=JSON.stringify(recent.map(p=>[p.id,p.image,p.permalink]));
+  if(signature===socialSignature)return;
+  const fragment=document.createDocumentFragment();
+  const cards=await Promise.all(recent.map(post=>new Promise(resolve=>{
+   let permalink,imageUrl;
+   try{permalink=new URL(post.permalink);imageUrl=new URL(post.image);if(permalink.protocol!=='https:'||!['www.instagram.com','instagram.com'].includes(permalink.hostname)||imageUrl.protocol!=='https:')throw Error();}catch{resolve(null);return;}
+   const link=document.createElement('a');link.className='social-post';link.href=permalink.href;
+   link.target='_blank';link.rel='noopener noreferrer';
+   const caption=typeof post.caption==='string'?post.caption:'';
+   link.setAttribute('aria-label','Ver publicação no Instagram: '+(caption||'@prado_dsgn').slice(0,180));
+   const img=new Image();img.alt=(caption||'Publicação de @prado_dsgn').slice(0,180);img.decoding='async';img.referrerPolicy='no-referrer';
+   const timer=setTimeout(()=>resolve(null),8000);
+   img.addEventListener('load',()=>{clearTimeout(timer);resolve(link);},{once:true});
+   img.addEventListener('error',()=>{clearTimeout(timer);resolve(null);},{once:true});
+   link.append(img);img.src=imageUrl.href;
+  })));
+  for(const card of cards)if(card)fragment.append(card);
+  socialGrid.replaceChildren(fragment);socialGrid.hidden=!socialGrid.childElementCount;
+  socialSignature=cards.every(Boolean)?signature:'';
+ }catch{clearInstagram();}
+ finally{socialPending=false;scheduleInstagram();}
+}
+function scheduleInstagram(){
+ clearTimeout(socialTimer);
+ if(socialVisible&&!document.hidden)socialTimer=setTimeout(loadInstagram,60000);
+}
+if(socialSection&&socialGrid){
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{
+   socialVisible=entries.some(entry=>entry.isIntersecting);
+   if(socialVisible){loadInstagram();}else clearTimeout(socialTimer);
+  },{rootMargin:'350px'});observer.observe(socialSection);
+ }else{socialVisible=true;loadInstagram();}
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(socialTimer);else if(socialVisible)loadInstagram();});
+}
