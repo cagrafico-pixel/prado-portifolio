@@ -1,3 +1,18 @@
+// Text is rendered as text nodes only, including editorial accents.
+let publicCopy={};
+const copyText=(key,fallback)=>typeof publicCopy[key]==='string'?publicCopy[key]:fallback;
+function renderPublicCopy(node,value){
+ const key=node.dataset.copy;
+ if(['main','archiveHeadline','socialTitle'].includes(key)&&value.endsWith('.')){
+  const accent=document.createElement('span');accent.className='copy-accent';accent.textContent='.';
+  node.replaceChildren(document.createTextNode(value.slice(0,-1)),accent);
+ }else if(key==='valueTitle'){
+  node.replaceChildren();for(const part of value.split(/(\b(?:valor|percebido)\b)/gi)){
+   if(/^(valor|percebido)$/i.test(part)){const strong=document.createElement('strong');strong.textContent=part;node.append(strong);}
+   else node.append(document.createTextNode(part));
+  }
+ }else node.textContent=value;
+}
 const dialog = document.querySelector('dialog');
 const viewer = document.querySelector('#viewer');
 const previous = document.querySelector('#prev');
@@ -28,7 +43,7 @@ function showSlide() {
   } else {
     viewer.replaceChildren(image);
   }
-  document.querySelector('#count').textContent = (position + 1) + ' de ' + slides.length;
+  document.querySelector('#count').textContent = (position + 1) + ' ' + copyText('viewerCounter','de') + ' ' + slides.length;
   previous.disabled = !isCollection && position === 0;
   next.disabled = !isCollection && position === slides.length - 1;
 }
@@ -69,19 +84,19 @@ function prepareFeatured(featured,copy){
     preview.setAttribute('aria-label',title);
     media.replaceWith(preview);media=preview;
     media.addEventListener('loadedmetadata',()=>finish(true),{once:true});
-    media.addEventListener('error',()=>finish(false,'Imagem de destaque indisponível.'),{once:true});
-    timer=setTimeout(()=>finish(false,'Mídia de destaque indisponível.'),20000);
+    media.addEventListener('error',()=>finish(false,copyText('featureUnavailable','Imagem de destaque indisponível.')),{once:true});
+    timer=setTimeout(()=>finish(false,copyText('featureUnavailable','Mídia de destaque indisponível.')),20000);
     media.src=selected.video;
   }else if(selected.src){
     media.alt=title;
     media.addEventListener('load',async()=>{
       try{if(media.decode)await media.decode();}catch{}
-      finish(media.naturalWidth>0,media.naturalWidth>0?'':'Imagem de destaque indisponível.');
+      finish(media.naturalWidth>0,media.naturalWidth>0?'':copyText('featureUnavailable','Imagem de destaque indisponível.'));
     },{once:true});
-    media.addEventListener('error',()=>finish(false,'Imagem de destaque indisponível.'),{once:true});
-    timer=setTimeout(()=>finish(false,'Imagem de destaque indisponível.'),20000);
+    media.addEventListener('error',()=>finish(false,copyText('featureUnavailable','Imagem de destaque indisponível.')),{once:true});
+    timer=setTimeout(()=>finish(false,copyText('featureUnavailable','Imagem de destaque indisponível.')),20000);
     media.src=selected.src;
-  }else finish(false,'Imagem de destaque indisponível.');
+  }else finish(false,copyText('featureUnavailable','Imagem de destaque indisponível.'));
 }
 // Show only the published portrait, after loading and decoding it.
 function prepareStudioPhoto(src){
@@ -113,14 +128,18 @@ document.documentElement.dataset.theme = data.theme;
 const contact=document.querySelector('#contato a[href^="mailto:"]');
 contact.href='mailto:'+encodeURIComponent(data.contactEmail).replace('%40','@');
 contact.textContent=data.contactEmail;
+publicCopy=data.copy||{};
 for(const node of document.querySelectorAll('[data-copy]')){
- const value=data.copy[node.dataset.copy];
- if(value!==undefined && node.innerText.trim()!==value.trim()) node.textContent=value;
+ const value=publicCopy[node.dataset.copy];
+ if(typeof value==='string')renderPublicCopy(node,value);
+}
+for(const node of document.querySelectorAll('[data-copy-meta]')){
+ const value=publicCopy[node.dataset.copyMeta];if(typeof value==='string')node.setAttribute('content',value);
 }
 const featured=data.galleries.find(g=>g.id==='featured');
 prepareFeatured(featured,data.copy);
 const collections=data.galleries.filter(g=>g.id!=='featured' && g.items.length);
-document.querySelector('.archive-count').textContent=collections.length+(collections.length===1?' coleção':' coleções');
+document.querySelector('.archive-count').textContent=collections.length+' '+(collections.length===1?copyText('archiveCountOne','coleção'):copyText('archiveCountMany','coleções'));
 for (const gallery of collections) {
   const row = document.createElement('button');
   row.className = 'collection';
@@ -135,7 +154,7 @@ for (const gallery of collections) {
   const name = document.createElement('strong');
   name.textContent = gallery.title;
   const count = document.createElement('small');
-  count.textContent = gallery.items.length + (gallery.items.every(i=>i.url||i.video) ? ' vídeo' : ' peça') + (gallery.items.length===1?'':'s');
+  count.textContent = gallery.items.length+' '+(gallery.items.every(i=>i.url||i.video)?(gallery.items.length===1?copyText('galleryVideoOne','vídeo'):copyText('galleryVideoMany','vídeos')):(gallery.items.length===1?copyText('galleryPieceOne','peça'):copyText('galleryPieceMany','peças')));
   const plus = document.createElement('b');
   plus.textContent = '↗';
   plus.setAttribute('aria-hidden','true');
@@ -297,11 +316,11 @@ loadPortfolio().catch(()=>{
   if(portrait?.dataset.studioState==='loading' && !portrait.hasAttribute('src')){
     portrait.dataset.studioState='error';portrait.removeAttribute('aria-busy');
   }
-  document.querySelector('#collections').textContent='Não foi possível carregar o acervo. Atualize a página para tentar novamente.';
+  document.querySelector('#collections').textContent=copyText('archiveError','Não foi possível carregar o acervo. Atualize a página para tentar novamente.');
   const feature=document.querySelector('.feature');
   if(feature.dataset.featureState==='loading'){
     feature.dataset.featureState='error';feature.removeAttribute('aria-busy');
-    feature.querySelector('.feature-status').textContent='Não foi possível carregar o projeto. Atualize a página.';
+    feature.querySelector('.feature-status').textContent=copyText('featureError','Não foi possível carregar o projeto. Atualize a página.');
   }
 }).then(refreshScrollMotion);
 document.querySelector('#close').onclick = () => dialog.close();

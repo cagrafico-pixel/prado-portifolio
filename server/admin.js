@@ -79,9 +79,28 @@ function renderGallery(){
  }
  tiles();
 }
-function renderCopy(){el('fields').replaceChildren();for(const [key,label] of Object.entries(labels)){
- field(el('fields'),label,state.copy[key],v=>{state.copy[key]=v;if(key==='featuredTitle'&&gallery()?.id==='featured')renderGallery();});
-}}
+function renderCopy(){
+ const root=el('fields'),opened=new Set([...root.querySelectorAll('details[open]')].map(n=>n.dataset.group));root.replaceChildren();
+ const groups=[
+ ['Identidade e navegação',k=>/^(brand|nav|page)/.test(k)],
+ ['Abertura',k=>['main','intro','credit'].includes(k)],
+ ['Projeto em destaque',k=>k.startsWith('feature')],
+ ['Acervo e visualizador',k=>/^(archive|gallery|viewer)/.test(k)],
+ ['Instagram',k=>k.startsWith('social')],
+ ['Processo de criação',k=>k.startsWith('process')],
+ ['Design e estratégia de negócio',k=>k.startsWith('value')],
+ ['O estúdio',k=>k.startsWith('studio')||k==='bio'],
+ ['Perguntas frequentes',k=>k==='faq'||/^[qa]\d+$/.test(k)],
+ ['Contato e rodapé',k=>/^(contact|footer)/.test(k)]
+ ];
+ const remaining=new Set(Object.keys(labels));
+ for(const [name,match] of [...groups,['Outros textos',()=>true]]){
+  const keys=[...remaining].filter(match);if(!keys.length)continue;
+  const group=document.createElement('details'),summary=document.createElement('summary'),grid=document.createElement('div');
+  group.dataset.group=name;group.open=opened.has(name);summary.textContent=name;grid.className='copy-fields-grid';group.append(summary,grid);root.append(group);
+  for(const key of keys){remaining.delete(key);field(grid,labels[key],state.copy[key]??'',v=>{state.copy[key]=v;if(key==='featuredTitle'&&gallery()?.id==='featured')renderGallery();});}
+ }
+}
 async function readResponse(r){if(!r.ok)throw new Error((await r.text())||'Falha de conexão.');return r.json();}
 async function init(){
  const data=await readResponse(await fetch('/api/editor',{cache:'no-store'}));

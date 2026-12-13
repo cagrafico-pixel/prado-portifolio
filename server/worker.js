@@ -6,7 +6,8 @@ const json=value=>Response.json(value,{headers:{'Cache-Control':'no-store'}});
 async function snapshot(bucket){
  const stored=await bucket.get(documentKey);
  const state=stored?await stored.json():structuredClone(seed);
- if(state.copy.archive==='Acervo do estúdio')state.copy.archive='Acervo do studio';
+ // Backfill only missing fields in stored portfolios; preserve existing published copy and media.
+ state.copy={...seed.copy,...state.copy};
  state.contactEmail??='contato@pradodesign.com.br';
  for(const g of state.galleries){
   if(!Object.hasOwn(g,'coverId'))g.coverId=g.items[0]?.id??null;

@@ -212,3 +212,6 @@ html[data-theme="dark"] .archive-heading p,html[data-theme="dark"] .social-copy 
 @media(min-width:1101px){.process{grid-template-columns:minmax(0,1fr) minmax(0,2.5fr)}.process-step{border-inline-start:1px solid #cfcfcb;padding:0 0 0 14px}.process-line{display:none}.process-step h3{font-size:clamp(16px,1.2vw,22px)}.process-step p{font-size:clamp(13px,1.05vw,16px)}html[data-theme="dark"] .process-step{border-color:#5b5860}.business-value{border-radius:12px}}
 @media(max-width:1000px){.collections .collection,.collections .collection:nth-child(-n+2){aspect-ratio:1.65;min-height:240px}.social-feed{grid-template-columns:1fr}.social-post{max-height:160px}}
 @media(max-width:650px){.collections .collection,.collections .collection:nth-child(-n+2){aspect-ratio:1.55;min-height:220px}.social-post{max-height:130px}.social-copy h2{font-size:30px}.archive-heading h2{font-size:35px}}
+
+/* Preserve the original editorial accent after text edits. */
+h1 .copy-accent,.archive-heading .copy-accent,.social-copy .copy-accent{color:#7937b5}

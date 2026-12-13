@@ -4,3 +4,5 @@
 #videoTools{margin:18px 0;padding:18px;border:1px solid #ccc}#videoLink{display:flex;flex-wrap:wrap;align-items:end;gap:12px;margin:16px 0}#videoLink label{flex:1;min-width:min(250px,100%)}.tile video{width:100%;aspect-ratio:4/3;object-fit:contain;background:#18151b}
 
 #recoveryForm,#resetForm{max-width:420px;display:grid;gap:14px}#recoveryForm button,#resetForm button{justify-self:start;background:#252129;color:white}
+
+#fields{display:block}#fields>details{border-top:1px solid #dedce0;padding:0 0 12px}#fields>details>summary{margin:14px 0}.copy-fields-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}.copy-fields-grid textarea{min-height:65px}
