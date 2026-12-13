@@ -149,3 +149,10 @@ html[data-theme="dark"] .business-value-close{color:#f6f5f3}
  .business-value-body{font-size:16px;line-height:1.5}
  .business-value-body .business-value-close{padding-inline-start:12px}
 }
+
+
+/* Instagram — canal de contato do Studio. */
+.channels .instagram-link{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:0 0 auto;border-radius:50%;color:#fff;text-decoration:none;transition:color .2s ease,background-color .2s ease}
+.channels .instagram-link svg{display:block;width:24px;height:24px;flex:none}
+.channels .instagram-link:hover,.channels .instagram-link:focus-visible{color:#d8b6ff;background:#ffffff12}
+@media(prefers-reduced-motion:reduce){.channels .instagram-link{transition:none}}
