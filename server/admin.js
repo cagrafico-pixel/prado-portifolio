@@ -105,9 +105,11 @@ async function readResponse(r){if(!r.ok)throw new Error((await r.text())||'Falha
 async function init(){
  const data=await readResponse(await fetch('/api/editor',{cache:'no-store'}));
  ({state,revision,labels}=data);
+ for(const key of ['showInstagramFeed','showInstagramIcon'])el(key).checked=state[key]===true;
  el('studioPreview').src=state.studioPhoto||'/img/portrait.webp';
  el('contactEmail').value=state.contactEmail;options(state.galleries[0]?.id||'');renderCopy();renderGallery();el('theme').value=state.theme;el('editor').disabled=false;status('Versão publicada carregada.');
 }
+for(const key of ['showInstagramFeed','showInstagramIcon'])el(key).onchange=e=>{state[key]=e.target.checked;modified();};
 el('theme').onchange=e=>{state.theme=e.target.value;modified();};
 el('select').onchange=renderGallery;
 el('contactEmail').oninput=e=>{state.contactEmail=e.target.value.trim();modified();};

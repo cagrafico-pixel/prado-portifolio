@@ -9,12 +9,16 @@ async function snapshot(bucket){
  // Backfill only missing fields in stored portfolios; preserve existing published copy and media.
  state.copy={...seed.copy,...state.copy};
  state.contactEmail??='contato@pradodesign.com.br';
+ // Existing installations start with both Instagram displays hidden.
+ state.showInstagramFeed=state.showInstagramFeed===true;
+ state.showInstagramIcon=state.showInstagramIcon===true;
  for(const g of state.galleries){
   if(!Object.hasOwn(g,'coverId'))g.coverId=g.items[0]?.id??null;
  }
  return {state,revision:stored?.etag??'initial'};
 }
 function valid(data){
+ if(!data||['showInstagramFeed','showInstagramIcon'].some(key=>Object.hasOwn(data,key)&&typeof data[key]!=='boolean'))return false;
  if(!data || !['light','dark'].includes(data.theme)||!data.copy||!Object.keys(labels).every(k=>typeof data.copy[k]==='string'&&data.copy[k].length<=12000))return false;
  if(typeof data.contactEmail!=='string'||data.contactEmail.length>254||!/^[^\s@?#&,;:<>]+@[^\s@?#&,;:<>]+\.[^\s@?#&,;:<>]+$/.test(data.contactEmail))return false;
  if(data.studioPhoto!==undefined&&(typeof data.studioPhoto!=='string'||!mediaPath.test(data.studioPhoto)))return false;
@@ -119,7 +123,10 @@ export default {async fetch(request,env){
   if(method==='POST'&&['/api/login','/api/password','/api/logout'].includes(path))return changeAccess(path,request,env.BUCKET,record);
  }
  if(method==='GET'&&pageAssets[path]){const [type,body]=pageAssets[path];return new Response(body,{headers:{'Content-Type':type+'; charset=utf-8','Cache-Control':'no-store',...(['/admin','/admin/','/admin/login.php'].includes(path)?{'Referrer-Policy':'no-referrer'}:{})}});}
- if(path==='/api/instagram-feed'&&method==='GET')return instagramFeedResponse();
+ if(path==='/api/instagram-feed'&&method==='GET'){
+  if(!(await snapshot(env.BUCKET)).state.showInstagramFeed)return json({posts:[]});
+  return instagramFeedResponse();
+ }
  if(path==='/api/portfolio'&&method==='GET')return json((await snapshot(env.BUCKET)).state);
  if(path==='/api/editor'&&method==='GET')return json({...await snapshot(env.BUCKET),labels});
  if(path==='/api/editor'&&method==='PUT'){

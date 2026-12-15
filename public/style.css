@@ -215,3 +215,5 @@ html[data-theme="dark"] .archive-heading p,html[data-theme="dark"] .social-copy 
 
 /* Preserve the original editorial accent after text edits. */
 h1 .copy-accent,.archive-heading .copy-accent,.social-copy .copy-accent{color:#7937b5}
+
+#instagram[hidden],#contato .instagram-link[hidden]{display:none!important}

@@ -123,6 +123,7 @@ async function loadPortfolio(){
 const response = await fetch('/api/portfolio',{cache:'no-store'});
 if (!response.ok) throw new Error('Falha ao carregar o acervo.');
 const data = await response.json();
+applyInstagramVisibility(data);
 prepareStudioPhoto(data.studioPhoto);
 document.documentElement.dataset.theme = data.theme;
 const contact=document.querySelector('#contato a[href^="mailto:"]');
@@ -336,10 +337,24 @@ dialog.addEventListener('close',()=>viewer.replaceChildren());
 // Instagram is independent of portfolio loading. Only real API media is shown.
 const socialSection=document.querySelector('#instagram');
 const socialGrid=document.querySelector('#social-posts');
-let socialVisible=false,socialPending=false,socialTimer=0,socialSignature='';
+let socialVisible=false,socialPending=false,socialTimer=0,socialSignature='',socialEnabled=false,socialObserver;
+function applyInstagramVisibility(data){
+ const icon=document.querySelector('#contato .instagram-link');
+ if(icon)icon.hidden=data.showInstagramIcon!==true;
+ if(!socialSection||!socialGrid)return;
+ socialEnabled=data.showInstagramFeed===true;
+ socialSection.hidden=!socialEnabled;
+ if(!socialEnabled){socialObserver?.disconnect();socialVisible=false;clearTimeout(socialTimer);clearInstagram();return;}
+ if('IntersectionObserver' in window){
+  socialObserver=new IntersectionObserver(entries=>{
+   socialVisible=entries.some(entry=>entry.isIntersecting);
+   if(socialVisible)loadInstagram();else clearTimeout(socialTimer);
+  },{rootMargin:'350px'});socialObserver.observe(socialSection);
+ }else{socialVisible=true;loadInstagram();}
+}
 function clearInstagram(){socialSignature='';socialGrid.replaceChildren();socialGrid.hidden=true;}
 async function loadInstagram(){
- if(!socialGrid||socialPending||document.hidden||!socialVisible)return;
+ if(!socialEnabled||!socialGrid||socialPending||document.hidden||!socialVisible)return;
  socialPending=true;
  try{
   const response=await fetch('/api/instagram-feed',{signal:AbortSignal.timeout(12000),cache:'no-store'});
@@ -371,14 +386,6 @@ async function loadInstagram(){
 }
 function scheduleInstagram(){
  clearTimeout(socialTimer);
- if(socialVisible&&!document.hidden)socialTimer=setTimeout(loadInstagram,60000);
+ if(socialEnabled&&socialVisible&&!document.hidden)socialTimer=setTimeout(loadInstagram,60000);
 }
-if(socialSection&&socialGrid){
- if('IntersectionObserver' in window){
-  const observer=new IntersectionObserver(entries=>{
-   socialVisible=entries.some(entry=>entry.isIntersecting);
-   if(socialVisible){loadInstagram();}else clearTimeout(socialTimer);
-  },{rootMargin:'350px'});observer.observe(socialSection);
- }else{socialVisible=true;loadInstagram();}
- document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(socialTimer);else if(socialVisible)loadInstagram();});
-}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeout(socialTimer);else if(socialEnabled&&socialVisible)loadInstagram();});
